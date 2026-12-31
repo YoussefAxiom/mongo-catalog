@@ -1,0 +1,83 @@
+import express from 'express';
+import helmet from 'helmet';
+import compression from 'compression';
+import pinoHttp from 'pino-http';
+import swaggerUi from 'swagger-ui-express';
+import { logger } from './log.js';
+import { requestId } from './middleware/requestId.js';
+import { readLimiter, writeLimiter } from './middleware/rateLimit.js';
+import { healthRouter } from './routes/health.js';
+import { productsRouter } from './routes/products.js';
+import { categoriesRouter } from './routes/categories.js';
+import { statsRouter } from './routes/stats.js';
+import { openapi } from './openapi.js';
+import { errorHandler, notFoundHandler } from './errors.js';
+
+export function buildApp() {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  app.use(requestId);
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => req.id,
+      autoLogging: { ignore: (req) => req.url === '/health' || req.url.startsWith('/docs') },
+      customLogLevel: (req, res, err) => (err || res.statusCode >= 500 ? 'error' : 'info'),
+    }),
+  );
+  // Swagger UI ships inline scripts, so its CSP is relaxed; the API itself keeps the defaults.
+  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(compression());
+  app.use(express.json({ limit: '100kb' }));
+
+  // Reads are open to any origin so a browser page can query the demo catalog.
+  app.use((req, res, next) => {
+    if (req.method === 'GET') {
+      res.setHeader('access-control-allow-origin', '*');
+      res.setHeader('access-control-allow-headers', 'content-type, x-api-key, x-request-id');
+    }
+    if (req.method === 'OPTIONS') {
+      res.setHeader('access-control-allow-origin', '*');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      res.setHeader('access-control-allow-headers', 'content-type, x-api-key, x-request-id');
+      return res.status(204).end();
+    }
+    return next();
+  });
+
+  app.get('/', (_req, res) => {
+    res.json({
+      name: 'mongo-catalog',
+      version: '1.0.0',
+      docs: '/docs',
+      openapi: '/openapi.json',
+      endpoints: [
+        'GET /health',
+        'GET /api/v1/stats',
+        'GET /api/v1/products',
+        'GET /api/v1/products/:id',
+        'POST /api/v1/products',
+        'PATCH /api/v1/products/:id',
+        'POST /api/v1/products/:id/archive',
+        'POST /api/v1/products/:id/restore',
+        'GET /api/v1/categories',
+        'GET /api/v1/categories/:slug',
+        'POST /api/v1/categories',
+        'PATCH /api/v1/categories/:id',
+        'DELETE /api/v1/categories/:id',
+      ],
+    });
+  });
+
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: 'mongo-catalog API' }));
+  app.get('/openapi.json', (_req, res) => res.json(openapi));
+
+  app.use(healthRouter);
+  app.use('/api/v1', readLimiter, writeLimiter, productsRouter, categoriesRouter, statsRouter);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
