@@ -6,13 +6,18 @@ const categories = () => getDb().collection('categories');
 const products = () => getDb().collection('products');
 
 export function slugify(value) {
-  return value
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
+  // Built character by character instead of with overlapping regexps: the
+  // input is user text, and a scan is linear no matter what it contains.
+  const lowered = String(value).toLowerCase().normalize('NFKD');
+  let out = '';
+  for (const char of lowered) {
+    const code = char.codePointAt(0);
+    if (code >= 0x300 && code <= 0x36f) continue; // combining marks NFKD splits off
+    if ((char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')) out += char;
+    else if (out.length > 0 && !out.endsWith('-')) out += '-';
+  }
+  if (out.endsWith('-')) out = out.slice(0, -1);
+  return out.slice(0, 80);
 }
 
 export async function createCategory(input) {
