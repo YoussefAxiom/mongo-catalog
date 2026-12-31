@@ -6,6 +6,10 @@ optimistic concurrency and an archived state. Reads are public; every write need
 
 [![ci](https://github.com/YoussefAxiom/mongo-catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/YoussefAxiom/mongo-catalog/actions/workflows/ci.yml)
 
+**Live:** https://mongo-catalog.onrender.com - reads are open, `/docs` is the interactive reference.
+The demo runs on a free Render instance with a free MongoDB Atlas cluster, so the first request after a
+quiet spell waits about 50 seconds while it wakes up.
+
 ## What it does
 
 - **Products** - create, read, update, archive and restore. Every product has an SKU (unique), a slug,
@@ -21,6 +25,8 @@ optimistic concurrency and an archived state. Reads are public; every write need
   that references one never breaks.
 - **Stats** - totals, out-of-stock count, inventory value and a per-category breakdown.
 - **Docs** - OpenAPI 3.0 at `/openapi.json`, interactive Swagger UI at `/docs`.
+
+![Swagger UI of the live API](docs/screenshots/swagger.png)
 
 ## Run it
 
@@ -186,6 +192,17 @@ npm test
 
 The last three cover the connection string: credentials are added when the URI has none, a URI that
 already carries a user is left alone, and an empty variable changes nothing.
+
+Against the live deployment:
+
+```
+GET  /health                200  {"status":"ok","db":"up","dbLatencyMs":174}
+GET  /docs                  200
+GET  /api/v1/products       18 seeded products, 6 categories
+GET  /api/v1/stats          18 products, 6 categories, inventory value 57619.00
+POST /api/v1/products       401 without the API key, 201 with it
+PATCH with a stale version  409 {"expectedVersion":99,"currentVersion":1}
+```
 
 They are integration tests: real HTTP requests through the real middleware against a real MongoDB,
 each test file on its own throwaway database. CI runs the same suite with a `mongo:7` service container.
