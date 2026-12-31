@@ -37,6 +37,10 @@ export const config = {
   apiKey: env.API_KEY ?? '',
   logLevel: env.LOG_LEVEL ?? 'info',
   seedOnStart: env.SEED_ON_START === 'true',
+  // Behind a proxy (Render, Fly, nginx) the client address comes from
+  // X-Forwarded-For. How many proxies to trust is a deployment fact, so it is
+  // configuration rather than a constant.
+  trustProxy: env.TRUST_PROXY === undefined ? 1 : Number(env.TRUST_PROXY),
   pagination: {
     defaultLimit: number(env.DEFAULT_PAGE_SIZE, 20),
     maxLimit: number(env.MAX_PAGE_SIZE, 100),

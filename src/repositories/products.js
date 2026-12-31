@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '../db.js';
 import { ApiError } from '../errors.js';
-import { slugify, childCategoryIds } from './categories.js';
+import { slugify, descendantCategoryIds } from './categories.js';
 
 const products = () => getDb().collection('products');
 
@@ -13,7 +13,7 @@ async function buildFilter(query) {
       ? await getDb().collection('categories').findOne({ _id: new ObjectId(query.category) })
       : await getDb().collection('categories').findOne({ slug: query.category });
     if (!category) throw ApiError.badRequest(`No category matches "${query.category}"`);
-    filter.categoryId = { $in: await childCategoryIds(category._id.toString()) };
+    filter.categoryId = { $in: await descendantCategoryIds(category._id.toString()) };
   }
   if (query.minPrice !== undefined || query.maxPrice !== undefined) {
     filter.priceCents = {};
@@ -160,6 +160,10 @@ export async function restoreProduct(id) {
   throw ApiError.conflict('Product is already active');
 }
 
+// Every number here is about the same population: the catalog as a whole is
+// counted (products, active, archived), and the stock figures and the category
+// breakdown are about active products only, because an archived product is not
+// stock anyone can sell.
 export async function catalogStats() {
   const [totals] = await products()
     .aggregate([
@@ -169,8 +173,14 @@ export async function catalogStats() {
           products: { $sum: 1 },
           active: { $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] } },
           archived: { $sum: { $cond: [{ $eq: ['$status', 'archived'] }, 1, 0] } },
-          outOfStock: { $sum: { $cond: [{ $eq: ['$stock', 0] }, 1, 0] } },
-          inventoryValueCents: { $sum: { $multiply: ['$priceCents', '$stock'] } },
+          outOfStock: {
+            $sum: { $cond: [{ $and: [{ $eq: ['$status', 'active'] }, { $eq: ['$stock', 0] }] }, 1, 0] },
+          },
+          inventoryValueCents: {
+            $sum: {
+              $cond: [{ $eq: ['$status', 'active'] }, { $multiply: ['$priceCents', '$stock'] }, 0],
+            },
+          },
         },
       },
     ])

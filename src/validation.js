@@ -22,26 +22,52 @@ export const categoryPatch = categoryBody.partial().refine((value) => Object.key
   message: 'send at least one field to update',
 });
 
+const skuField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9._-]+$/, 'letters, digits, dot, dash and underscore only');
+const nameField = z.string().trim().min(1).max(200);
+const descriptionField = z.string().trim().max(4000);
+const priceField = z.number().int().min(0).max(100_000_000);
+const currencyField = z.string().trim().length(3).transform((value) => value.toUpperCase());
+const stockField = z.number().int().min(0).max(1_000_000);
+const tagsField = z.array(z.string().trim().min(1).max(40)).max(20);
+const statusField = z.enum(['active', 'archived']);
+
 export const productBody = z.object({
-  sku: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._-]+$/, 'letters, digits, dot, dash and underscore only'),
-  name: z.string().trim().min(1).max(200),
+  sku: skuField,
+  name: nameField,
   slug: slug.optional(),
-  description: z.string().trim().max(4000).optional(),
-  priceCents: z.number().int().min(0).max(100_000_000),
-  currency: z.string().trim().length(3).transform((value) => value.toUpperCase()).default('USD'),
-  stock: z.number().int().min(0).max(1_000_000).default(0),
+  description: descriptionField.optional(),
+  priceCents: priceField,
+  currency: currencyField.default('USD'),
+  stock: stockField.default(0),
   categoryId: objectId,
-  tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
-  status: z.enum(['active', 'archived']).default('active'),
+  tags: tagsField.default([]),
+  status: statusField.default('active'),
 });
 
-// PATCH carries the version the client last read. A stale version is a 409,
-// so two people editing the same product cannot silently overwrite each other.
-export const productPatch = productBody
-  .omit({ sku: true })
-  .partial()
-  .extend({ version: z.number().int().min(1) })
-  .refine((value) => Object.keys(value).length > 1, { message: 'send at least one field to update' });
+// PATCH carries the version the client last read, and nothing it did not send.
+// Fields stay optional without defaults here, so a price change cannot quietly
+// reset the stock or the tags.
+export const productPatch = z
+  .object({
+    name: nameField.optional(),
+    slug: slug.optional(),
+    description: descriptionField.optional(),
+    priceCents: priceField.optional(),
+    currency: currencyField.optional(),
+    stock: stockField.optional(),
+    categoryId: objectId.optional(),
+    tags: tagsField.optional(),
+    status: statusField.optional(),
+    version: z.number().int().min(1),
+  })
+  .refine((value) => Object.entries(value).some(([key, field]) => key !== 'version' && field !== undefined), {
+    message: 'send at least one field to update',
+  });
 
 export const listQuery = z.object({
   q: z.string().trim().max(200).optional(),

@@ -79,9 +79,44 @@ export async function getCategoryBySlug(slug) {
   return { ...doc, productCount };
 }
 
-export async function childCategoryIds(id) {
-  const children = await categories().find({ parentId: new ObjectId(id) }, { projection: { _id: 1 } }).toArray();
-  return [new ObjectId(id), ...children.map((child) => child._id)];
+// A category filter matches the category and everything under it, however deep
+// the tree goes. Each level is one query, and the visited set stops a cycle in
+// the data from looping forever.
+export async function descendantCategoryIds(id) {
+  const root = new ObjectId(id);
+  const seen = new Set([root.toString()]);
+  const ids = [root];
+  let frontier = [root];
+  while (frontier.length > 0) {
+    const children = await categories()
+      .find({ parentId: { $in: frontier } }, { projection: { _id: 1 } })
+      .toArray();
+    frontier = [];
+    for (const child of children) {
+      const key = child._id.toString();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      ids.push(child._id);
+      frontier.push(child._id);
+    }
+  }
+  return ids;
+}
+
+// Walking up from the proposed parent must never reach the category itself.
+async function assertNoCycle(id, parentId) {
+  const target = parentId.toString();
+  let cursor = parentId;
+  const seen = new Set();
+  while (cursor) {
+    const key = cursor.toString();
+    if (key === id) throw ApiError.badRequest('that parent would make the category its own ancestor');
+    if (seen.has(key)) break;
+    seen.add(key);
+    const parent = await categories().findOne({ _id: new ObjectId(cursor) }, { projection: { parentId: 1 } });
+    cursor = parent?.parentId ?? null;
+  }
+  if (target === id) throw ApiError.badRequest('a category cannot be its own parent');
 }
 
 export async function updateCategory(id, patch) {
@@ -96,6 +131,7 @@ export async function updateCategory(id, patch) {
       if (patch.parentId === id) throw ApiError.badRequest('a category cannot be its own parent');
       const parent = await categories().findOne({ _id: new ObjectId(patch.parentId) });
       if (!parent) throw ApiError.badRequest('parentId does not match an existing category');
+      await assertNoCycle(id, parent._id);
       set.parentId = parent._id;
     }
   }
@@ -112,11 +148,11 @@ export async function updateCategory(id, patch) {
 export async function deleteCategory(id) {
   const inUse = await products().countDocuments({ categoryId: new ObjectId(id) }, { limit: 1 });
   if (inUse > 0) {
-    throw ApiError.conflict('Category still has products; move or archive them first', { products: inUse });
+    throw ApiError.conflict('Category still has products; delete or move them to another category first', { products: inUse });
   }
   const children = await categories().countDocuments({ parentId: new ObjectId(id) }, { limit: 1 });
   if (children > 0) {
-    throw ApiError.conflict('Category still has child categories; delete or reparent them first', { children });
+    throw ApiError.conflict('Category still has child categories; delete them or move them to another parent first', { children });
   }
   const result = await categories().deleteOne({ _id: new ObjectId(id) });
   if (result.deletedCount === 0) throw ApiError.notFound('Category not found');

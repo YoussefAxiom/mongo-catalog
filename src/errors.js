@@ -42,6 +42,13 @@ export function notFoundHandler(req, _res, next) {
 export function errorHandler(err, req, res, _next) {
   const requestId = req.id;
 
+  // A body that is not valid JSON is the client's mistake, not ours.
+  if (err?.type === 'entity.parse.failed' || (err instanceof SyntaxError && 'body' in err)) {
+    return res.status(400).json({
+      error: { code: 'invalid_json', message: 'Request body is not valid JSON', requestId },
+    });
+  }
+
   if (err instanceof ZodError) {
     const details = err.issues.map((issue) => ({
       path: issue.path.join('.'),

@@ -2,7 +2,7 @@
 
 A product catalog API on MongoDB: products and categories, full-text search, filters, pagination,
 optimistic concurrency and an archived state. Reads are public; every write needs an API key.
-36 integration tests run against a real MongoDB, and CI is green.
+55 integration tests run against a real MongoDB, and CI is green.
 
 [![ci](https://github.com/YoussefAxiom/mongo-catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/YoussefAxiom/mongo-catalog/actions/workflows/ci.yml)
 
@@ -40,7 +40,7 @@ run (`SEED_ON_START=true`) and serves the docs at `http://localhost:3000/docs`.
 
 ```bash
 npm run seed          # seed by hand (add --force to wipe and reseed)
-npm test              # 36 integration tests against MongoDB
+npm test              # 55 integration tests against MongoDB
 npm run lint
 ```
 
@@ -142,6 +142,19 @@ Decisions worth knowing:
   open; it returns `503` instead.
 - **Rate limits are separate budgets.** Reads allow 120 requests a minute per IP, writes 30, and each
   request counts against exactly one of them.
+- **A category filter follows the whole subtree.** Filtering by `electronics` matches a product three
+  levels down, not just direct children.
+- **Categories cannot loop.** Moving a category under its own descendant is refused, and the parent
+  chain is walked before saving rather than discovered later by a recursive query.
+- **Credentials never reach a log line.** `x-api-key`, `authorization`, `cookie` and `set-cookie` are
+  redacted in the logger itself, so every request log is covered.
+- **The API keeps helmet's full header set**, including a strict content security policy. Only `/docs`
+  relaxes it, because Swagger UI ships inline scripts.
+- **A PATCH changes only what it sends.** Patch fields are optional without defaults, so editing a
+  price cannot reset stock, tags or status.
+- **Stats describe one population.** `products`, `active` and `archived` count the whole catalog;
+  out-of-stock, inventory value and the category breakdown are about active products only.
+- **Malformed JSON is a 400.** A body that will not parse returns `invalid_json`, never a 500.
 
 ## Tests
 
@@ -166,8 +179,8 @@ npm test
   ✔ a parent category filter includes its children
   ✔ pagination reports totals and returns a second page
   ✔ stats total the catalog and break it down by category
-ℹ tests 36
-ℹ pass 36
+ℹ tests 55
+ℹ pass 55
 ℹ fail 0
 ```
 
@@ -197,6 +210,7 @@ docker run -p 3000:3000 -e MONGODB_URI='mongodb://host:27017' -e API_KEY='secret
 | `SEED_ON_START` | `false` | seed the demo catalog when the database is empty |
 | `LOG_LEVEL` | `info` | pino level |
 | `RATE_LIMIT_READS` / `RATE_LIMIT_WRITES` | `120` / `30` | requests per minute per IP |
+| `TRUST_PROXY` | `1` | how many proxies in front of the app to trust for the client IP |
 
 ## License
 

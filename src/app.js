@@ -11,11 +11,12 @@ import { productsRouter } from './routes/products.js';
 import { categoriesRouter } from './routes/categories.js';
 import { statsRouter } from './routes/stats.js';
 import { openapi } from './openapi.js';
+import { config } from './config.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 
 export function buildApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
 
   app.use(requestId);
@@ -27,8 +28,11 @@ export function buildApp() {
       customLogLevel: (req, res, err) => (err || res.statusCode >= 500 ? 'error' : 'info'),
     }),
   );
-  // Swagger UI ships inline scripts, so its CSP is relaxed; the API itself keeps the defaults.
-  app.use(helmet({ contentSecurityPolicy: false }));
+  // The API keeps the full helmet defaults. Only the documentation page, which
+  // ships inline scripts of its own, gets a relaxed policy.
+  const apiHeaders = helmet();
+  const docsHeaders = helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false });
+  app.use((req, res, next) => (req.path === '/docs' || req.path.startsWith('/docs/') ? docsHeaders(req, res, next) : apiHeaders(req, res, next)));
   app.use(compression());
   app.use(express.json({ limit: '100kb' }));
 
