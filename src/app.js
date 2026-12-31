@@ -31,7 +31,18 @@ export function buildApp() {
   // The API keeps the full helmet defaults. Only the documentation page, which
   // ships inline scripts of its own, gets a relaxed policy.
   const apiHeaders = helmet();
-  const docsHeaders = helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false });
+  // The documentation page ships swagger-ui's own inline scripts and styles, so
+  // it gets a policy that allows exactly those instead of no policy at all.
+  const docsHeaders = helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        'script-src': ["'self'", "'unsafe-inline'"],
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'img-src': ["'self'", 'data:'],
+      },
+    },
+  });
   app.use((req, res, next) => (req.path === '/docs' || req.path.startsWith('/docs/') ? docsHeaders(req, res, next) : apiHeaders(req, res, next)));
   app.use(compression());
   app.use(express.json({ limit: '100kb' }));

@@ -109,7 +109,13 @@ export async function createProduct(input) {
 }
 
 export async function updateProduct(id, patch) {
-  const { version, ...fields } = patch;
+  const { version: rawVersion, ...fields } = patch;
+  // The route validates this, but the query below must never be built from a
+  // value that reached the database without being forced to an integer first.
+  const version = typeof rawVersion === 'number' ? rawVersion : Number.parseInt(String(rawVersion), 10);
+  if (!Number.isInteger(version) || version < 1) {
+    throw ApiError.badRequest('version must be a positive integer');
+  }
   const set = { updatedAt: new Date() };
   for (const key of ['name', 'slug', 'description', 'priceCents', 'currency', 'stock', 'tags', 'status']) {
     if (fields[key] !== undefined) set[key] = fields[key];
