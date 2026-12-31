@@ -5,10 +5,31 @@ const number = (value, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+// A connection string can arrive without credentials, with the user and
+// password in their own variables. That keeps the secret out of a URL that
+// ends up in a log line or a deployment file.
+export function withCredentials(uri, username, password) {
+  if (!username || !password) return uri;
+  let url;
+  try {
+    url = new URL(uri);
+  } catch {
+    return uri;
+  }
+  if (url.username) return uri;
+  url.username = encodeURIComponent(username);
+  url.password = encodeURIComponent(password);
+  return url.toString();
+}
+
 export const config = {
   env: env.NODE_ENV ?? 'development',
   port: number(env.PORT, 3000),
-  mongoUri: env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017',
+  mongoUri: withCredentials(
+    env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017',
+    env.MONGODB_USERNAME,
+    env.MONGODB_PASSWORD,
+  ),
   mongoDb: env.MONGODB_DB ?? 'mongo_catalog',
   // Writes are protected by an API key. An empty key disables writes instead of
   // leaving them open, so a missing environment variable can never publish a

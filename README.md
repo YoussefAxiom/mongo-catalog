@@ -2,7 +2,7 @@
 
 A product catalog API on MongoDB: products and categories, full-text search, filters, pagination,
 optimistic concurrency and an archived state. Reads are public; every write needs an API key.
-33 integration tests run against a real MongoDB, and CI is green.
+36 integration tests run against a real MongoDB, and CI is green.
 
 [![ci](https://github.com/YoussefAxiom/mongo-catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/YoussefAxiom/mongo-catalog/actions/workflows/ci.yml)
 
@@ -40,7 +40,7 @@ run (`SEED_ON_START=true`) and serves the docs at `http://localhost:3000/docs`.
 
 ```bash
 npm run seed          # seed by hand (add --force to wipe and reseed)
-npm test              # 33 integration tests against MongoDB
+npm test              # 36 integration tests against MongoDB
 npm run lint
 ```
 
@@ -166,10 +166,13 @@ npm test
   ✔ a parent category filter includes its children
   ✔ pagination reports totals and returns a second page
   ✔ stats total the catalog and break it down by category
-ℹ tests 33
-ℹ pass 33
+ℹ tests 36
+ℹ pass 36
 ℹ fail 0
 ```
+
+The last three cover the connection string: credentials are added when the URI has none, a URI that
+already carries a user is left alone, and an empty variable changes nothing.
 
 They are integration tests: real HTTP requests through the real middleware against a real MongoDB,
 each test file on its own throwaway database. CI runs the same suite with a `mongo:7` service container.
@@ -189,6 +192,7 @@ docker run -p 3000:3000 -e MONGODB_URI='mongodb://host:27017' -e API_KEY='secret
 | `PORT` | `3000` | http port |
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017` | MongoDB connection string |
 | `MONGODB_DB` | `mongo_catalog` | database name |
+| `MONGODB_USERNAME` / `MONGODB_PASSWORD` | empty | credentials for a URI that carries none, so the password stays out of the URL |
 | `API_KEY` | empty | key required for writes; empty closes writes |
 | `SEED_ON_START` | `false` | seed the demo catalog when the database is empty |
 | `LOG_LEVEL` | `info` | pino level |
