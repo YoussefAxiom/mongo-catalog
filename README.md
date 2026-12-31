@@ -2,7 +2,7 @@
 
 A product catalog API on MongoDB: products and categories, full-text search, filters, pagination,
 optimistic concurrency and an archived state. Reads are public; every write needs an API key.
-55 integration tests run against a real MongoDB, and CI is green.
+56 integration tests run against a real MongoDB, and CI is green.
 
 [![ci](https://github.com/YoussefAxiom/mongo-catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/YoussefAxiom/mongo-catalog/actions/workflows/ci.yml)
 
@@ -46,7 +46,7 @@ run (`SEED_ON_START=true`) and serves the docs at `http://localhost:3000/docs`.
 
 ```bash
 npm run seed          # seed by hand (add --force to wipe and reseed)
-npm test              # 55 integration tests against MongoDB
+npm test              # 56 integration tests against MongoDB
 npm run lint
 ```
 
@@ -185,8 +185,8 @@ npm test
   ✔ a parent category filter includes its children
   ✔ pagination reports totals and returns a second page
   ✔ stats total the catalog and break it down by category
-ℹ tests 55
-ℹ pass 55
+ℹ tests 56
+ℹ pass 56
 ℹ fail 0
 ```
 

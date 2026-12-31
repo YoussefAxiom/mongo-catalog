@@ -75,7 +75,18 @@ export function buildApp() {
     });
   });
 
-  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: 'mongo-catalog API' }));
+  // The documentation page stays interactive, but it never prints the request
+  // it sent: Swagger's curl block echoes every header, including the API key.
+  // Hiding it keeps a key typed into the Authorize box out of screenshots and
+  // out of anything shared from this page.
+  app.use(
+    '/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openapi, {
+      customSiteTitle: 'mongo-catalog API',
+      customCss: '.curl-command { display: none; } .request-url { display: none; }',
+    }),
+  );
   app.get('/openapi.json', (_req, res) => res.json(openapi));
 
   app.use(healthRouter);
