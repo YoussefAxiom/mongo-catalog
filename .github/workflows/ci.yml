@@ -22,7 +22,7 @@ jobs:
       MONGODB_URI: mongodb://127.0.0.1:27017
       API_KEY: ci-test-key
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node 22
         uses: actions/setup-node@v4
